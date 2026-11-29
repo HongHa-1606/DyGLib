@@ -106,6 +106,18 @@ python evaluate_link_prediction.py --dataset_name wikipedia --model_name DyGForm
 python evaluate_link_prediction.py --dataset_name wikipedia --model_name DyGFormer --negative_sample_strategy random --load_best_configs --num_runs 5 --gpu 0
 ```
 
+### Wiki Talk CSV on Kaggle
+
+Open `wiki_talk_dygformer_kaggle.ipynb` in Kaggle, attach `edges_filtered.csv` as an input dataset, and run the notebook cells in order. It converts the `u`, `v`, and `t` columns to DyGLib's temporal interaction format, trains/evaluates DyGFormer, and exports a downloadable `wiki_talk_dygformer_artifacts.zip`.
+
+After extracting the archive beside this repository, run the DyGLib demo with:
+```{bash}
+python demo_link_prediction_wiki_talk.py evaluate --split all --artifacts-dir wiki_talk_dygformer_artifacts
+python demo_link_prediction_wiki_talk.py recommend --src "SportsLover1967" --topk 10 --artifacts-dir wiki_talk_dygformer_artifacts
+```
+
+The notebook uses temporal validation/test splits and random negative sampling, matching DyGLib's link-prediction pipeline.
+
 ### Scripts for Dynamic Node Classification
 Dynamic node classification could be performed on Wikipedia and Reddit (the only two datasets with dynamic labels).
 #### Model Training
