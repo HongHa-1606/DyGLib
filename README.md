@@ -118,6 +118,27 @@ python demo_link_prediction_wiki_talk.py recommend --src "SportsLover1967" --top
 
 The notebook uses temporal validation/test splits and random negative sampling, matching DyGLib's link-prediction pipeline.
 
+### Chạy ứng dụng web trên Windows
+
+Sau khi đã có checkpoint trong `wiki_talk_dygformer_artifacts`, mở PowerShell tại thư mục repo và chạy:
+```powershell
+py run_all_webapps.py
+```
+
+Runner khởi chạy ứng dụng dự đoán liên kết (dùng model từ `demo_link_prediction_wiki_talk.py`) và `web_graph_analysis.py` trên cùng host/cổng:
+
+- Dự đoán liên kết và demo DyGFormer: `http://127.0.0.1:5000/`
+- Phân tích đồ thị: `http://127.0.0.1:5000/graph/`
+
+Hai trang dùng chung một địa chỉ `127.0.0.1:5000`, không cần mở cổng phụ. Dừng cả hai bằng `Ctrl+C`.
+
+Xem [README_run.md](README_run.md) để biết các bước chạy terminal trên Windows, cài dependencies và kiểm tra model artifacts.
+
+Có thể chạy dự đoán một cặp trực tiếp từ terminal mà không mở web app:
+```powershell
+py demo_link_prediction_wiki_talk.py predict-pair --src "SportsLover1967" --dst "Theroadislong" --time latest --artifacts-dir wiki_talk_dygformer_artifacts
+```
+
 ### Scripts for Dynamic Node Classification
 Dynamic node classification could be performed on Wikipedia and Reddit (the only two datasets with dynamic labels).
 #### Model Training

@@ -249,7 +249,7 @@ TEMPLATE = r"""
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dự đoán liên kết - Wikipedia Talk</title>
+  <title>Demo DyGFormer và dự đoán liên kết - Wikipedia Talk</title>
   <style>
     
 :root {
@@ -513,11 +513,11 @@ code {
 <body>
   <div class="wrap">
     <div class="top-nav">
-      <a href="http://127.0.0.1:5001/" target="_blank" rel="noopener">Mở Phân tích đồ thị</a>
-      <span class="small">Liên kết nhanh sang trang phân tích/trực quan hóa đồ thị</span>
+      <a href="/">Dự đoán liên kết</a>
+      <a href="/graph/">Phân tích đồ thị</a>
     </div>
-    <h1>Dự đoán liên kết (Temporal Link Prediction) - Wikipedia Talk</h1>
-    <p>Load toàn bộ node từ file gốc <code>{{ original_csv_name }}</code>. Bấm chọn node hoặc dùng bộ lọc để đặt <code>u</code>/<code>v</code> và dự đoán liên kết. <span class="small">({{ engine_detail }})</span></p>
+    <h1>Demo DyGFormer và dự đoán liên kết - Wikipedia Talk</h1>
+    <p>Demo và dự đoán liên kết dùng chung model DyGLib DyGFormer trên một trang. Chọn node hoặc dùng bộ lọc để đặt <code>u</code>/<code>v</code>. Dữ liệu node lấy từ <code>{{ original_csv_name }}</code>. <span class="small">({{ engine_detail }})</span></p>
 
     {% if error %}
       <div class="card"><b class="err">Lỗi:</b> <span class="err">{{ error }}</span></div>
@@ -787,7 +787,7 @@ def index():
             src_id_json=json.dumps(src),
             pair_result=pair_result,
             src_id=src,
-            src_label=demo.format_node(src, ws.id2node),
+            src_label=f"{src} ({ws.id2node.get(src, '<unknown>')})",
             query_t=t,
             used_engine=used_engine,
         )
