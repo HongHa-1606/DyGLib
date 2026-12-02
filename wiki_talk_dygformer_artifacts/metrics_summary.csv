@@ -1,0 +1,5 @@
+seed,split,average_precision,roc_auc
+0,val,0.9735,0.9755
+0,ind_val,0.961,0.9615
+0,test,0.9664,0.9672
+0,ind_test,0.9593,0.9607

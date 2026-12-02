@@ -21,13 +21,23 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=5000)
     args = parser.parse_args()
 
-    web_app_link_prediction.get_web_state()
+    graph_state = web_graph_analysis.get_state(
+        web_graph_analysis.DEFAULT_EDGES_CSV,
+        web_graph_analysis.DEFAULT_METRICS_CSV,
+    )
+    print(
+        "Loaded graph metrics for "
+        f"{graph_state['global']['num_nodes']} nodes and "
+        f"{graph_state['global']['num_directed_edges']} directed edges."
+    )
+    web_app_link_prediction.start_model_preload()
     application = DispatcherMiddleware(
         web_app_link_prediction.app,
         {"/graph": web_graph_analysis.app},
     )
 
-    print(f"Link prediction and DyGFormer demo: http://{args.host}:{args.port}/")
+    print(f"Temporal link prediction: http://{args.host}:{args.port}/")
+    print("DyGFormer is preloading in the background.", flush=True)
     print(f"Graph analysis: http://{args.host}:{args.port}/graph/")
     print("Press Ctrl+C to stop both pages.", flush=True)
     run_simple(args.host, args.port, application, threaded=True, use_reloader=False)

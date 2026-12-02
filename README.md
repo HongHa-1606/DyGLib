@@ -120,7 +120,16 @@ The notebook uses temporal validation/test splits and random negative sampling, 
 
 ### Chạy ứng dụng web trên Windows
 
-Sau khi đã có checkpoint trong `wiki_talk_dygformer_artifacts`, mở PowerShell tại thư mục repo và chạy:
+Sau khi đã có checkpoint trong `wiki_talk_dygformer_artifacts`, tính trước metrics đồ thị một lần (chạy lại nếu `edges_filtered.csv` thay đổi), rồi mở PowerShell tại thư mục repo:
+
+```powershell
+py compute_graph_metrics.py
+```
+
+Metrics được lưu trong `graph_analysis_metrics.csv` với độ chính xác đầy đủ. Dashboard đọc metrics từ CSV; biểu đồ dynamic graph dùng các tương tác có timestamp từ `edges_filtered.csv`.
+
+Khởi chạy hai trang:
+
 ```powershell
 py run_all_webapps.py
 ```

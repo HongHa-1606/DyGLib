@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DyGLib | Dynamic Graph Dashboard</title>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-soft: #f8faff;
+      --ink: #17243b;
+      --muted: #718096;
+      --line: #e4eaf3;
+      --blue: #4263eb;
+      --blue-dark: #2947c7;
+      --teal: #0f9b8e;
+      --orange: #e28b36;
+      --shadow: 0 16px 42px rgba(32, 54, 91, .08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 8% 0%, rgba(66, 99, 235, .09), transparent 28rem),
+        var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 "Segoe UI", Arial, sans-serif;
+    }
+    button, input, select { font: inherit; }
+    .shell { max-width: 1540px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 42px) 48px; }
+    .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+    .eyebrow { color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 7px 0 5px; font-size: clamp(26px, 3vw, 38px); line-height: 1.15; letter-spacing: -.035em; }
+    h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+    h3 { margin: 0 0 12px; font-size: 14px; }
+    .subtitle, .muted { color: var(--muted); }
+    .subtitle { max-width: 760px; margin: 0; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 40px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 700;
+      box-shadow: 0 4px 12px rgba(32, 54, 91, .04); cursor: pointer;
+    }
+    .button.primary { border-color: var(--blue); background: var(--blue); color: white; }
+    .button:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(32, 54, 91, .1); }
+    .grid { display: grid; gap: 16px; }
+    .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 16px; }
+    .definitions { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+    .algorithm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .algorithm-card { padding: 16px; }
+    .definition-card { padding: 16px 18px; background: linear-gradient(145deg, #fff, #f8faff); }
+    .definition-card h2 { margin-bottom: 7px; font-size: 13px; }
+    .definition-card p { margin: 0; color: var(--muted); font-size: 12px; }
+    .definition-card code { color: #334fc2; font-weight: 800; }
+    .two-col { grid-template-columns: minmax(0, 1.45fr) minmax(300px, .85fr); }
+    .card {
+      min-width: 0; padding: 20px; border: 1px solid rgba(222, 230, 242, .95); border-radius: 18px;
+      background: var(--surface); box-shadow: var(--shadow);
+    }
+    .kpi { position: relative; overflow: hidden; min-height: 122px; }
+    .kpi::after {
+      position: absolute; right: -24px; bottom: -42px; width: 120px; height: 120px; border-radius: 50%;
+      background: var(--tint, rgba(66, 99, 235, .08)); content: "";
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .kpi-value { position: relative; z-index: 1; margin-top: 9px; font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; letter-spacing: -.04em; overflow-wrap: anywhere; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .card-head p { margin: 5px 0 0; color: var(--muted); }
+    .tag { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 999px; background: #eef2ff; color: #334fc2; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .tag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px rgba(15, 155, 142, .12); }
+    .chart-wrap { position: relative; height: 285px; }
+    .chart-wrap.compact { height: 270px; }
+    .section { margin-top: 18px; scroll-margin-top: 16px; }
+    .network-card { padding: 0; overflow: hidden; }
+    .network-head { padding: 20px 20px 0; }
+    .network-controls { display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 12px; padding: 16px 20px; }
+    .control { min-width: 0; }
+    label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; font-weight: 800; }
+    input[type="text"], input[type="number"], select {
+      width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface-soft); color: var(--ink); outline: none;
+    }
+    input:focus, select:focus { border-color: #9aabf7; box-shadow: 0 0 0 3px rgba(66, 99, 235, .1); }
+    .range-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 0 20px 15px; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); }
+    .month-badge { min-width: 132px; padding: 8px 11px; border-radius: 10px; background: #eef2ff; color: #334fc2; text-align: center; font-weight: 800; }
+    .graph-meta { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 14px; }
+    .meta-chip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: 11px; }
+    #network { height: min(68vh, 650px); min-height: 440px; border-top: 1px solid var(--line); background: linear-gradient(145deg, #fbfcff, #f3f6fc); }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 20px 18px; color: var(--muted); font-size: 11px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+    .legend-swatch.orange { background: var(--orange); }
+    .table-tools { display: grid; grid-template-columns: minmax(180px, 1fr) 210px 130px; gap: 10px; margin: 16px 0 12px; }
+    .table-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { position: sticky; top: 0; z-index: 1; background: #f6f8fd; color: #65728a; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:hover { background: #f8faff; }
+    td.user { max-width: 300px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+    .empty, .error { padding: 18px; border-radius: 12px; background: #fff8f1; color: #9c4a0b; }
+    .footer { margin-top: 20px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .loading { color: var(--muted); padding: 18px 0; }
+    @media (max-width: 980px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .definitions { grid-template-columns: 1fr; gap: 9px; }
+      .algorithm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .network-controls { grid-template-columns: 1fr 1fr; }
+      .network-controls .control:first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 620px) {
+      .shell { padding: 18px 12px 30px; }
+      .header { display: block; }
+      .header-actions { margin-top: 15px; }
+      .kpis { gap: 9px; }
+      .card { padding: 15px; border-radius: 14px; }
+      .kpi { min-height: 105px; }
+      .network-head { padding: 16px 15px 0; }
+      .network-controls { grid-template-columns: 1fr 1fr; padding: 14px 15px; }
+      .range-row, .graph-meta { padding-left: 15px; padding-right: 15px; }
+      #network { min-height: 390px; height: 55vh; }
+      .table-tools { grid-template-columns: 1fr; }
+      .algorithm-grid { grid-template-columns: 1fr; }
+      .chart-wrap { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="header">
+    <div>
+      <div class="eyebrow">DyGLib · Wikipedia Talk</div>
+      <h1>Dynamic Graph Dashboard</h1>
+      <p class="subtitle">Khám phá mạng tương tác theo thời gian, theo dõi cấu trúc đồ thị và các chỉ số node. Metrics được tính riêng, lưu CSV độ chính xác đầy đủ rồi nạp vào dashboard.</p>
+    </div>
+    <div class="header-actions">
+      <a class="button" href="/">← Dự đoán liên kết</a>
+      <a class="button primary" href="#dynamic-graph">Mở dynamic graph ↓</a>
+    </div>
+  </header>
+
+  <section class="grid definitions" aria-label="Ý nghĩa dữ liệu mạng">
+    <article class="card definition-card">
+      <h2>Mạng thời gian có hướng</h2>
+      <p>Mỗi dòng là một sự kiện chỉnh sửa Talk page: <code>u → v</code> nghĩa là user <code>u</code> chỉnh sửa Talk page của user <code>v</code> tại thời điểm <code>t</code>.</p>
+    </article>
+    <article class="card definition-card">
+      <h2>Ánh xạ các trường dữ liệu</h2>
+      <p><code>SRC → u</code>: user thực hiện chỉnh sửa; <code>TGT → v</code>: chủ Talk page được chỉnh sửa; <code>UNIXTS → t</code>: timestamp Unix, tính bằng giây từ epoch.</p>
+    </article>
+    <article class="card definition-card">
+      <h2>Sự kiện và snapshot</h2>
+      <p>Mỗi dòng được giữ là một tương tác riêng. Khi hiển thị snapshot, các tương tác lặp cùng chiều được gộp thành một cạnh có trọng số bằng số lần tương tác; thời gian được đổi sang UTC để đọc.</p>
+    </article>
+  </section>
+
+  <section class="grid kpis" aria-label="Chỉ số tổng quan">
+    <article class="card kpi" style="--tint:rgba(66,99,235,.10)">
+      <div class="kpi-label">Tổng node</div><div class="kpi-value">{{ g.num_nodes }}</div>
+    </article>
+    <article class="card kpi" style="--tint:rgba(15,155,142,.10)">
+      <div class="kpi-label">Cặp cạnh có hướng</div><div class="kpi-value">{{ g.num_directed_edges }}</div>
+    </article>
+    <article class="card kpi" style="--tint:rgba(226,139,54,.12)">
+      <div class="kpi-label">Tổng tương tác</div><div class="kpi-value">{{ g.total_interactions }}</div>
+    </article>
+    <article class="card kpi" style="--tint:rgba(120,91,220,.10)">
+      <div class="kpi-label">Mật độ có hướng</div><div class="kpi-value">{{ g.density_directed }}</div>
+    </article>
+    <article class="card kpi" style="--tint:rgba(15,155,142,.12)">
+      <div class="kpi-label">Average Clustering Coefficient (Directed)</div><div class="kpi-value">{{ g.avg_directed_clustering }}</div>
+    </article>
+  </section>
+
+  <section class="grid two-col section">
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Nhịp độ tương tác</h2><p>Số sự kiện theo tháng, dựa trên timestamp trong dữ liệu.</p></div>
+        <span class="tag"><span class="tag-dot"></span> Temporal</span>
+      </div>
+      <div class="chart-wrap"><canvas id="activityChart"></canvas></div>
+    </article>
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Top node theo chỉ số</h2><p>Chọn metric để xem các node nổi bật.</p></div>
+      </div>
+      <div class="control">
+        <label for="metricSelect">Chỉ số</label>
+        <select id="metricSelect"></select>
+      </div>
+      <div class="chart-wrap compact"><canvas id="metricChart"></canvas></div>
+    </article>
+  </section>
+
+  <section class="section" id="algorithm-charts">
+    <div class="card-head">
+      <div>
+        <h2>Biểu đồ các thuật toán và độ đo node</h2>
+        <p>Top 10 node theo từng độ đo. Clustering coefficient được tính trên đồ thị có hướng, không trọng số.</p>
+      </div>
+      <span class="tag">Directed graph</span>
+    </div>
+    <div class="algorithm-grid">
+      <article class="card algorithm-card"><h3>Bậc vào / bậc ra / tổng</h3><div class="chart-wrap"><canvas id="algorithmDegreeChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Degree centrality (In / Out)</h3><div class="chart-wrap"><canvas id="algorithmDegreeCentralityChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Closeness centrality</h3><div class="chart-wrap"><canvas id="algorithmClosenessChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Harmonic centrality</h3><div class="chart-wrap"><canvas id="algorithmHarmonicChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Betweenness centrality</h3><div class="chart-wrap"><canvas id="algorithmBetweennessChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Eigenvector centrality</h3><div class="chart-wrap"><canvas id="algorithmEigenvectorChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Katz centrality</h3><div class="chart-wrap"><canvas id="algorithmKatzChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>PageRank</h3><div class="chart-wrap"><canvas id="algorithmPagerankChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>HITS (Hub / Authority)</h3><div class="chart-wrap"><canvas id="algorithmHitsChart"></canvas></div></article>
+      <article class="card algorithm-card"><h3>Clustering coefficient có hướng</h3><div class="chart-wrap"><canvas id="algorithmDirectedClusteringChart"></canvas></div></article>
+    </div>
+  </section>
+
+  <section class="section" id="dynamic-graph">
+    <article class="card network-card">
+      <div class="network-head card-head">
+        <div><h2>Dynamic graph · đồ thị thay đổi theo thời gian</h2><p>Di chuyển timeline hoặc bật phát để xem mạng ở từng mốc. Mũi tên biểu thị hướng tương tác u → v.</p></div>
+        <span class="tag"><span class="tag-dot"></span> Snapshot theo tháng</span>
+      </div>
+      <div class="network-controls">
+        <div class="control">
+          <label for="graphMode">Cách hiển thị theo thời gian</label>
+          <select id="graphMode">
+            <option value="cumulative">Tích lũy từ đầu đến tháng chọn</option>
+            <option value="month">Chỉ tương tác trong tháng</option>
+            <option value="rolling">90 ngày gần nhất</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="nodeLimit">Số node tối đa</label>
+          <select id="nodeLimit">
+            <option value="100">100 node</option>
+            <option value="180" selected>180 node</option>
+            <option value="300">300 node</option>
+            <option value="500">500 node</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="graphSearch">Tìm node</label>
+          <input id="graphSearch" type="text" placeholder="Tên user...">
+        </div>
+        <button class="button primary" id="playButton" type="button">▶ Phát</button>
+      </div>
+      <div class="range-row">
+        <input id="timeSlider" type="range" min="0" max="0" value="0" disabled aria-label="Mốc thời gian">
+        <div class="month-badge" id="currentMonth">Đang tải...</div>
+      </div>
+      <div class="graph-meta">
+        <span class="meta-chip" id="snapshotEvents">Sự kiện: —</span>
+        <span class="meta-chip" id="snapshotNodes">Node: —</span>
+        <span class="meta-chip" id="snapshotEdges">Cạnh: —</span>
+        <span class="meta-chip" id="graphStatus">Đang tải tương tác...</span>
+      </div>
+      <div id="network" role="img" aria-label="Mạng tương tác có hướng theo thời gian"></div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-swatch"></span> Node có tương tác đi ra nhiều hơn</span>
+        <span class="legend-item"><span class="legend-swatch orange"></span> Node có tương tác đi vào nhiều hơn</span>
+        <span class="legend-item">Kích thước node theo bậc trong snapshot</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="card section" id="node-metrics">
+    <div class="card-head">
+      <div><h2>Bảng xếp hạng node</h2><p>Giá trị được đọc trực tiếp từ CSV; không làm tròn khi hiển thị.</p></div>
+      <span class="tag">Full precision</span>
+    </div>
+    <div class="table-tools">
+      <input id="userSearch" type="text" placeholder="Tìm user...">
+      <select id="tableMetric"></select>
+      <select id="tableLimit"><option value="50">50 dòng</option><option value="100" selected>100 dòng</option><option value="250">250 dòng</option></select>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>User</th><th>Giá trị metric</th><th>In-degree</th><th>Out-degree</th><th>PageRank</th><th>Clustering có hướng</th></tr></thead>
+        <tbody id="metricsBody"><tr><td colspan="6" class="loading">Đang nạp metrics CSV...</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted" id="tableCount"></p>
+  </section>
+
+  <footer class="footer">
+    Metrics CSV: <span class="mono">{{ metrics_path }}</span><br>
+    Interaction CSV: <span class="mono">{{ csv_path }}</span>
+    {% if notes %}<br>Ghi chú: {% for key, value in notes.items() %}{{ key }} — {{ value }}{% if not loop.last %}; {% endif %}{% endfor %}{% endif %}
+  </footer>
+</main>
+
+<script>
+const GLOBAL_METRICS = {{ g|tojson }};
+const METRIC_DEFS = {{ metric_defs|tojson }};
+const ALGORITHM_CHARTS = [
+  {
+    id: "algorithmDegreeChart",
+    sortKeys: ["total_degree"],
+    datasets: [
+      { key: "in_degree", label: "In-degree", color: "#4263eb" },
+      { key: "out_degree", label: "Out-degree", color: "#0f9b8e" },
+      { key: "total_degree", label: "Tổng degree", color: "#8b5cf6" }
+    ]
+  },
+  {
+    id: "algorithmDegreeCentralityChart",
+    sortKeys: ["in_degree_centrality", "out_degree_centrality"],
+    datasets: [
+      { key: "in_degree_centrality", label: "In-degree centrality", color: "#4263eb" },
+      { key: "out_degree_centrality", label: "Out-degree centrality", color: "#0f9b8e" }
+    ]
+  },
+  { id: "algorithmClosenessChart", sortKeys: ["closeness"], datasets: [{ key: "closeness", label: "Closeness", color: "#4263eb" }] },
+  { id: "algorithmHarmonicChart", sortKeys: ["harmonic"], datasets: [{ key: "harmonic", label: "Harmonic", color: "#0f9b8e" }] },
+  { id: "algorithmBetweennessChart", sortKeys: ["betweenness"], datasets: [{ key: "betweenness", label: "Betweenness", color: "#e28b36" }] },
+  { id: "algorithmEigenvectorChart", sortKeys: ["eigenvector"], datasets: [{ key: "eigenvector", label: "Eigenvector", color: "#6f7bf7" }] },
+  { id: "algorithmKatzChart", sortKeys: ["katz"], datasets: [{ key: "katz", label: "Katz", color: "#0f9b8e" }] },
+  { id: "algorithmPagerankChart", sortKeys: ["pagerank"], datasets: [{ key: "pagerank", label: "PageRank", color: "#4263eb" }] },
+  {
+    id: "algorithmHitsChart",
+    sortKeys: ["hub", "authority"],
+    datasets: [
+      { key: "hub", label: "Hub", color: "#4263eb" },
+      { key: "authority", label: "Authority", color: "#e28b36" }
+    ]
+  },
+  {
+    id: "algorithmDirectedClusteringChart",
+    sortKeys: ["directed_clustering"],
+    datasets: [{ key: "directed_clustering", label: "Clustering có hướng", color: "#0f9b8e" }]
+  }
+];
+let USERS = [];
+let RAW_EDGES = [];
+let monthKeys = [];
+let network = null;
+let nodeData = null;
+let edgeData = null;
+let activityChart = null;
+let metricChart = null;
+let playbackTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const exact = (value) => value === null || value === undefined ? "—" : String(value);
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+
+async function loadJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  return response.json();
+}
+
+function monthOf(timestamp) {
+  return new Date(timestamp).toISOString().slice(0, 7);
+}
+
+function monthLabel(key) {
+  const [year, month] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+function prepareMonthCounts() {
+  const counts = new Map();
+  for (const edge of RAW_EDGES) {
+    if (edge.ts === null) continue;
+    const key = monthOf(edge.ts);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  monthKeys = Array.from(counts.keys()).sort();
+  const slider = $("timeSlider");
+  slider.max = String(Math.max(0, monthKeys.length - 1));
+  slider.value = String(Math.max(0, monthKeys.length - 1));
+  slider.disabled = monthKeys.length === 0;
+  const labels = monthKeys.map((key) => `${key.slice(5)}/${key.slice(0, 4)}`);
+  const values = monthKeys.map((key) => counts.get(key));
+  const context = $("activityChart").getContext("2d");
+  activityChart = new Chart(context, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Tương tác",
+        data: values,
+        borderColor: "#4263eb",
+        backgroundColor: "rgba(66, 99, 235, .12)",
+        fill: true,
+        tension: .28,
+        pointRadius: 1.5,
+        pointHoverRadius: 5,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: "index" },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 9, maxRotation: 0 } },
+        y: { beginAtZero: true, grid: { color: "#edf1f7" }, title: { display: true, text: "Số tương tác" } }
+      },
+      onClick: (_event, points) => {
+        if (!points.length) return;
+        $("timeSlider").value = String(points[0].index);
+        updateDynamicGraph();
+      }
+    }
+  });
+}
+
+function populateMetricSelectors() {
+  for (const id of ["metricSelect", "tableMetric"]) {
+    const select = $(id);
+    for (const [key, label] of METRIC_DEFS) {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = label;
+      select.appendChild(option);
+    }
+    select.value = "pagerank";
+  }
+}
+
+function renderMetricChart() {
+  const key = $("metricSelect").value;
+  const metric = METRIC_DEFS.find(([metricKey]) => metricKey === key);
+  const ranked = USERS.filter((user) => Number.isFinite(Number(user[key])))
+    .slice().sort((a, b) => Number(b[key]) - Number(a[key])).slice(0, 12);
+  if (metricChart) metricChart.destroy();
+  metricChart = new Chart($("metricChart").getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: ranked.map((user) => user.user),
+      datasets: [{
+        label: metric ? metric[1] : key,
+        data: ranked.map((user) => Number(user[key])),
+        backgroundColor: ["#4263eb", "#0f9b8e", "#6f7bf7", "#4db6ac"],
+        borderRadius: 7,
+        maxBarThickness: 25
+      }]
+    },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${exact(context.raw)}` } }
+      },
+      scales: {
+        x: { grid: { color: "#edf1f7" }, ticks: { callback: (value) => String(value) } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderAlgorithmCharts() {
+  for (const chart of ALGORITHM_CHARTS) {
+    const ranked = USERS.filter((user) =>
+      chart.sortKeys.every((key) => Number.isFinite(Number(user[key])))
+    ).slice().sort((a, b) => {
+      const score = (user) => chart.sortKeys.reduce((sum, key) => sum + Number(user[key]), 0);
+      return score(b) - score(a) || a.user.localeCompare(b.user);
+    }).slice(0, 10);
+    new Chart($(chart.id).getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: ranked.map((user) => user.user),
+        datasets: chart.datasets.map((dataset) => ({
+          label: dataset.label,
+          data: ranked.map((user) => Number(user[dataset.key])),
+          backgroundColor: dataset.color,
+          borderRadius: 5,
+          maxBarThickness: 22
+        }))
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: chart.datasets.length > 1, position: "bottom" },
+          tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${exact(context.raw)}` } }
+        },
+        scales: {
+          x: { grid: { color: "#edf1f7" }, ticks: { callback: (value) => String(value) } },
+          y: { grid: { display: false } }
+        }
+      }
+    });
+  }
+}
+
+function renderMetricsTable() {
+  const query = $("userSearch").value.trim().toLocaleLowerCase();
+  const metric = $("tableMetric").value;
+  const limit = Number($("tableLimit").value);
+  const rows = USERS.filter((user) => !query || user.user.toLocaleLowerCase().includes(query))
+    .slice().sort((a, b) => Number(b[metric] || 0) - Number(a[metric] || 0));
+  const body = $("metricsBody");
+  body.replaceChildren();
+  for (const user of rows.slice(0, limit)) {
+    const row = document.createElement("tr");
+    const cells = [
+      [user.user, "user"],
+      [exact(user[metric]), ""],
+      [exact(user.in_degree), ""],
+      [exact(user.out_degree), ""],
+      [exact(user.pagerank), ""],
+      [exact(user.directed_clustering), ""]
+    ];
+    for (const [value, className] of cells) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      if (className) cell.className = className;
+      row.appendChild(cell);
+    }
+    body.appendChild(row);
+  }
+  $("tableCount").textContent = `Đang hiển thị ${Math.min(rows.length, limit)} / ${rows.length} node phù hợp`;
+}
+
+function monthBounds(key) {
+  const [year, month] = key.split("-").map(Number);
+  const start = Date.UTC(year, month - 1, 1);
+  const end = Date.UTC(year, month, 1);
+  return { start, end };
+}
+
+function makeSnapshot() {
+  const index = Number($("timeSlider").value);
+  const key = monthKeys[index];
+  if (!key) return { nodes: [], edges: [], events: 0, month: "Không có timestamp" };
+
+  const { start, end } = monthBounds(key);
+  const mode = $("graphMode").value;
+  const query = $("graphSearch").value.trim().toLocaleLowerCase();
+  const edgeCounts = new Map();
+  const nodeStats = new Map();
+  let eventCount = 0;
+
+  for (const edge of RAW_EDGES) {
+    if (edge.ts === null || edge.ts >= end) continue;
+    if (mode === "month" && edge.ts < start) continue;
+    if (mode === "rolling" && edge.ts < end - 90 * 24 * 60 * 60 * 1000) continue;
+    eventCount++;
+    const pair = JSON.stringify([edge.from, edge.to]);
+    edgeCounts.set(pair, (edgeCounts.get(pair) || 0) + 1);
+    if (!nodeStats.has(edge.from)) nodeStats.set(edge.from, { in: 0, out: 0, degree: 0 });
+    if (!nodeStats.has(edge.to)) nodeStats.set(edge.to, { in: 0, out: 0, degree: 0 });
+    nodeStats.get(edge.from).out++;
+    nodeStats.get(edge.to).in++;
+    nodeStats.get(edge.from).degree++;
+    nodeStats.get(edge.to).degree++;
+  }
+
+  const maxNodes = Number($("nodeLimit").value);
+  let rankedNodes = Array.from(nodeStats.entries()).sort((a, b) =>
+    b[1].degree - a[1].degree || a[0].localeCompare(b[0])
+  );
+  if (query) {
+    const matches = rankedNodes.filter(([id]) => id.toLocaleLowerCase().includes(query));
+    const keep = new Set(matches.map(([id]) => id));
+    for (const [pair] of edgeCounts) {
+      const [source, target] = JSON.parse(pair);
+      if (keep.has(source)) keep.add(target);
+      if (keep.has(target)) keep.add(source);
+    }
+    rankedNodes = rankedNodes.filter(([id]) => keep.has(id));
+  }
+
+  const selected = rankedNodes.slice(0, maxNodes);
+  const selectedIds = new Set(selected.map(([id]) => id));
+  const nodes = selected.map(([id, stats]) => ({
+    id,
+    label: id,
+    value: stats.degree,
+    color: stats.out >= stats.in ? "#4263eb" : "#e28b36",
+    title: `${escapeHtml(id)}<br>In: ${stats.in}<br>Out: ${stats.out}<br>Tổng: ${stats.degree}`
+  }));
+  const edges = [];
+  for (const [pair, weight] of edgeCounts) {
+    const [source, target] = JSON.parse(pair);
+    if (!selectedIds.has(source) || !selectedIds.has(target)) continue;
+    edges.push({
+      id: pair,
+      from: source,
+      to: target,
+      value: weight,
+      arrows: "to",
+      title: `${escapeHtml(source)} → ${escapeHtml(target)}<br>Số tương tác: ${weight}`
+    });
+  }
+  return { nodes, edges, events: eventCount, month: monthLabel(key) };
+}
+
+function syncDataSet(dataset, records) {
+  const nextIds = new Set(records.map((record) => record.id));
+  const removed = dataset.getIds().filter((id) => !nextIds.has(id));
+  if (removed.length) dataset.remove(removed);
+  if (records.length) dataset.update(records);
+}
+
+function updateDynamicGraph() {
+  if (!monthKeys.length || !network) return;
+  const snapshot = makeSnapshot();
+  syncDataSet(nodeData, snapshot.nodes);
+  syncDataSet(edgeData, snapshot.edges);
+  $("currentMonth").textContent = snapshot.month;
+  $("snapshotEvents").textContent = `Sự kiện: ${snapshot.events}`;
+  $("snapshotNodes").textContent = `Node: ${snapshot.nodes.length}`;
+  $("snapshotEdges").textContent = `Cạnh: ${snapshot.edges.length}`;
+  $("graphStatus").textContent = $("graphMode").selectedOptions[0].textContent;
+}
+
+function createNetwork() {
+  const container = $("network");
+  nodeData = new vis.DataSet([]);
+  edgeData = new vis.DataSet([]);
+  network = new vis.Network(container, { nodes: nodeData, edges: edgeData }, {
+    autoResize: true,
+    interaction: { hover: true, tooltipDelay: 100, navigationButtons: true, keyboard: true },
+    nodes: { shape: "dot", scaling: { min: 5, max: 30 }, font: { size: 12, face: "Segoe UI" }, borderWidth: 1 },
+    edges: { smooth: { type: "dynamic" }, scaling: { min: 1, max: 7 }, color: { color: "#bdc8dc", highlight: "#4263eb" } },
+    physics: { enabled: true, stabilization: { iterations: 140 }, barnesHut: { gravitationalConstant: -2600, springLength: 115 } },
+    layout: { improvedLayout: true, randomSeed: 17 }
+  });
+  network.once("stabilizationIterationsDone", () => network.setOptions({ physics: { enabled: false } }));
+  updateDynamicGraph();
+}
+
+function togglePlayback() {
+  if (playbackTimer) {
+    clearInterval(playbackTimer);
+    playbackTimer = null;
+    $("playButton").textContent = "▶ Phát";
+    return;
+  }
+  if (!monthKeys.length) return;
+  $("playButton").textContent = "Ⅱ Tạm dừng";
+  playbackTimer = setInterval(() => {
+    const slider = $("timeSlider");
+    const next = Number(slider.value) + 1;
+    slider.value = String(next > Number(slider.max) ? 0 : next);
+    updateDynamicGraph();
+  }, 1100);
+}
+
+async function initDashboard() {
+  try {
+    const [metrics, graph] = await Promise.all([
+      loadJson("./metrics-data"),
+      loadJson("./graph-data")
+    ]);
+    USERS = metrics.users;
+    RAW_EDGES = graph.edges;
+    populateMetricSelectors();
+    prepareMonthCounts();
+    renderMetricChart();
+    renderAlgorithmCharts();
+    renderMetricsTable();
+    createNetwork();
+    $("graphStatus").textContent = `${RAW_EDGES.length} tương tác đã nạp`;
+  } catch (error) {
+    $("graphStatus").textContent = "Không tải được dữ liệu";
+    $("graphStatus").classList.add("error");
+    $("network").innerHTML = `<div class="error">Không tải được dữ liệu dashboard: ${escapeHtml(error.message)}</div>`;
+  }
+}
+
+$("metricSelect").addEventListener("change", renderMetricChart);
+$("tableMetric").addEventListener("change", renderMetricsTable);
+$("tableLimit").addEventListener("change", renderMetricsTable);
+$("userSearch").addEventListener("input", renderMetricsTable);
+$("graphSearch").addEventListener("input", updateDynamicGraph);
+$("graphMode").addEventListener("change", updateDynamicGraph);
+$("nodeLimit").addEventListener("change", updateDynamicGraph);
+$("timeSlider").addEventListener("input", updateDynamicGraph);
+$("playButton").addEventListener("click", togglePlayback);
+window.addEventListener("beforeunload", () => {
+  if (playbackTimer) clearInterval(playbackTimer);
+});
+
+initDashboard();
+</script>
+</body>
+</html>
