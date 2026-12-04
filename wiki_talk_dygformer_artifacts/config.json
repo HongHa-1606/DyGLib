@@ -1,8 +1,8 @@
 {
   "dataset_name": "wiki_talk",
   "model_name": "DyGFormer",
-  "num_events": 122676,
-  "num_nodes": 24428,
+  "num_events": 90394,
+  "num_nodes": 20833,
   "val_ratio": 0.15,
   "test_ratio": 0.15,
   "batch_size": 200,
